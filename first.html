@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rede Terra & Afeto - Relatório de Impacto 2024</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@400;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Nunito+Sans:wght@300;400;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Configuração Tailwind e Cores Personalizadas -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'terra-dark': '#3D405B',   // Azul/Cinza Escuro (Noite/Solo profundo)
+                        'terra-red': '#E07A5F',    // Terracota (Barro/Calor)
+                        'terra-cream': '#F4F1DE',  // Creme (Papel/Areia) - Background Principal
+                        'terra-green': '#81B29A',  // Verde (Folhas/Preservação)
+                        'terra-yellow': '#F2CC8F', // Amarelo (Sol/Felicidade)
+                    },
+                    fontFamily: {
+                        'display': ['"Amatic SC"', 'cursive'],
+                        'body': ['"Nunito Sans"', 'sans-serif'],
+                        'serif': ['"Lora"', 'serif'],
+                    },
+                    borderRadius: {
+                        'organic-1': '60% 40% 30% 70% / 60% 30% 70% 40%',
+                        'organic-2': '30% 70% 70% 30% / 30% 30% 70% 70%',
+                        'organic-3': '50% 50% 20% 80% / 25% 80% 20% 75%',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos personalizados para garantir funcionalidade e estética */
+        body {
+            background-color: #F4F1DE;
+            color: #3D405B;
+            overflow-x: hidden;
+            /* Previne scroll horizontal indesejado no corpo */
+        }
+
+        /* Classe para o container do gráfico */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        /* Canvas de Fundo para as "Raízes/Caminhos" */
+        #rootsCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            /* Fica atrás do conteúdo */
+            pointer-events: none;
+            opacity: 0.4;
+        }
+
+        /* Scrollbar personalizada para seções horizontais */
+        .horizontal-scroll::-webkit-scrollbar {
+            height: 8px;
+        }
+
+        .horizontal-scroll::-webkit-scrollbar-track {
+            background: #F4F1DE;
+        }
+
+        .horizontal-scroll::-webkit-scrollbar-thumb {
+            background: #E07A5F;
+            border-radius: 10px;
+        }
+
+        /* Utilitários de Animação Suave */
+        .fade-in-section {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+        }
+
+        .fade-in-section.is-visible {
+            opacity: 1;
+            transform: none;
+        }
+
+        /* Efeito de destaque no texto */
+        .highlight-marker {
+            background: linear-gradient(120deg, #F2CC8F 0%, #F2CC8F 100%);
+            background-repeat: no-repeat;
+            background-size: 100% 0.2em;
+            background-position: 0 88%;
+            transition: background-size 0.25s ease-in;
+        }
+
+        .highlight-marker:hover {
+            background-size: 100% 88%;
+        }
+    </style>
+</head>
+
+<body class="font-body selection:bg-terra-red selection:text-white">
+
+    <!-- 
+    PLACEHOLDERS REQUERIDOS
+    -->
+    <!-- Chosen Palette: Terra & Sol (Warm Neutrals) - #F4F1DE (Cream), #E07A5F (Terracotta), #3D405B (Deep Blue), #81B29A (Sage Green), #F2CC8F (Sun Yellow). A palette inspired by nature, soil, and sunlight to evoke warmth and community. -->
+
+    <!-- Application Structure Plan: 
+         Structure is designed as a narrative journey ("The Path of Roots").
+         1. Hero Section: Emotional hook, sets the tone of "Happiness & Struggle".
+         2. Context ("O Solo"): Textual intro explaining the mission.
+         3. Impact Dashboard ("A Colheita"): Quantitative data visualized to show scale.
+         4. Horizontal Journey ("Nossos Caminhos"): A timeline/project gallery that scrolls sideways, breaking the vertical monotony and mimicking flipping pages of a story.
+         5. Voices ("Sementes"): Qualitative quotes in organic cards.
+         6. Interactive Map/Network ("O Micélio"): A conceptual representation of community connections.
+         The unifying element is a background canvas drawing a "root" line that grows as the user scrolls, symbolizing the "ant channels" or roots extending through the soil.
+    -->
+
+    <!-- Visualization & Content Choices:
+         1. Community Growth (Line Chart): Goal: Show consistent effort over time. Viz: Chart.js Line. Interaction: Hover for specific numbers.
+         2. Resource Distribution (Doughnut): Goal: Show diversity of preservation efforts (Seeds, Water, Land). Viz: Chart.js Doughnut.
+         3. Families Impacted (Bar Chart): Goal: Compare impact across regions. Viz: Chart.js Bar.
+         4. Root System (Canvas API): Goal: Visual metaphor for connection and depth. Interaction: Line draws based on scroll percentage. NO SVG used.
+    -->
+
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <!-- Canvas para o efeito visual de "Raízes/Caminhos" (Ant Channels) -->
+    <canvas id="rootsCanvas"></canvas>
+
+    <!-- Navegação Flutuante Simples -->
+    <nav class="fixed top-0 w-full z-50 bg-terra-cream/90 backdrop-blur-sm shadow-sm border-b border-terra-yellow/30 transition-all duration-300"
+        id="mainNav">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <span class="font-display text-3xl text-terra-red font-bold tracking-wider">Rede Terra &
+                        Afeto</span>
+                </div>
+                <div class="hidden md:flex space-x-8">
+                    <button onclick="scrollToSection('section-manifesto')"
+                        class="text-terra-dark hover:text-terra-red transition-colors font-bold">O Manifesto</button>
+                    <button onclick="scrollToSection('section-impacto')"
+                        class="text-terra-dark hover:text-terra-red transition-colors font-bold">A Colheita
+                        (Dados)</button>
+                    <button onclick="scrollToSection('section-caminhos')"
+                        class="text-terra-dark hover:text-terra-red transition-colors font-bold">Caminhos</button>
+                    <button onclick="scrollToSection('section-comunidade')"
+                        class="text-terra-dark hover:text-terra-red transition-colors font-bold">Comunidade</button>
+                </div>
+                <!-- Menu Mobile Button (Simulado) -->
+                <button class="md:hidden text-terra-dark text-2xl font-bold">☰</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section: Vídeo Simulado (CSS Animation) + Emoção -->
+    <header class="relative w-full h-screen flex items-center justify-center overflow-hidden">
+        <!-- Background Animado (Simulando Vídeo/Natureza) -->
+        <div class="absolute inset-0 z-0 bg-gradient-to-br from-terra-green to-terra-dark opacity-90"></div>
+        <div class="absolute inset-0 z-0 opacity-30"
+            style="background-image: url('https://images.unsplash.com/photo-1500937386664-56d1dfef3854?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); background-size: cover; background-position: center; animation: zoomEffect 20s infinite alternate;">
+        </div>
+
+        <div class="relative z-10 text-center px-4 max-w-4xl">
+            <h1 class="font-display text-6xl md:text-8xl text-terra-yellow mb-4 drop-shadow-md">Semeando
+                Resistência,<br>Colhendo Afeto</h1>
+            <p class="font-serif text-xl md:text-2xl text-terra-cream italic mb-8">
+                Um relatório sobre terra, gente, sol e a luta diária por um futuro vivo.
+            </p>
+            <button onclick="scrollToSection('section-manifesto')"
+                class="bg-terra-red text-terra-cream px-8 py-3 rounded-full font-bold text-lg hover:bg-terra-yellow hover:text-terra-dark transition-all transform hover:scale-105 shadow-lg">
+                Explore Nossas Raízes ↓
+            </button>
+        </div>
+
+        <!-- CSS Animation para o bg -->
+        <style>
+            @keyframes zoomEffect {
+                0% {
+                    transform: scale(1);
+                }
+
+                100% {
+                    transform: scale(1.1);
+                }
+            }
+        </style>
+    </header>
+
+    <!-- Seção 1: O Manifesto (Texto e Contexto) -->
+    <section id="section-manifesto" class="py-20 md:py-32 relative fade-in-section">
+        <div class="max-w-4xl mx-auto px-6 text-center">
+            <span class="text-terra-red font-display text-3xl block mb-2">O Solo Fértil</span>
+            <h2 class="text-4xl md:text-5xl font-serif text-terra-dark mb-8 font-bold">Por que lutamos?</h2>
+
+            <div class="text-lg md:text-xl leading-relaxed text-terra-dark/80 font-serif space-y-6">
+                <p>
+                    Não somos apenas uma organização; somos como <span class="highlight-marker">formigas
+                        cortadeiras</span> construindo caminhos invisíveis sob o solo da sociedade. Acreditamos que a
+                    preservação da natureza não existe sem a preservação do afeto e da dignidade humana.
+                </p>
+                <p>
+                    Este relatório digital não é apenas sobre números. É um convite para entrar em nosso "formigueiro",
+                    percorrer nossos canais e entender como 1.200 famílias transformaram terras áridas em jardins de
+                    esperança no último ano.
+                </p>
+            </div>
+        </div>
+
+        <!-- Elemento Decorativo Orgânico -->
+        <div class="absolute top-1/2 left-0 w-32 h-32 bg-terra-yellow/20 rounded-organic-1 -translate-x-1/2 -z-10">
+        </div>
+        <div class="absolute bottom-0 right-0 w-48 h-48 bg-terra-green/20 rounded-organic-2 translate-x-1/4 -z-10">
+        </div>
+    </section>
+
+    <!-- Seção 2: A Colheita (Dashboard Interativo de Dados) -->
+    <section id="section-impacto" class="py-20 bg-white/50 backdrop-blur-sm relative fade-in-section">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="mb-12 md:text-left text-center max-w-3xl">
+                <h2 class="font-display text-5xl text-terra-dark mb-4">A Colheita de 2024</h2>
+                <p class="font-body text-terra-dark/70 text-lg">
+                    Abaixo, visualizamos a materialidade da nossa luta. Estes gráficos representam sementes plantadas,
+                    cisternas construídas e o crescimento da nossa rede de solidariedade. Interaja com os gráficos para
+                    ver os detalhes de cada território.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+
+                <!-- Card Gráfico 1 -->
+                <div
+                    class="bg-terra-cream p-6 rounded-organic-3 shadow-lg border-2 border-terra-cream hover:border-terra-green transition-all">
+                    <h3 class="font-serif text-xl font-bold text-terra-dark mb-2 text-center">Famílias Apoiadas</h3>
+                    <p class="text-sm text-center text-gray-500 mb-4">Crescimento contínuo da rede de proteção.</p>
+                    <div class="chart-container">
+                        <canvas id="chartFamilies"></canvas>
+                    </div>
+                    <div class="mt-4 text-center">
+                        <span class="text-4xl font-display text-terra-red font-bold">+1.240</span>
+                        <span class="block text-sm text-gray-600">Famílias este ano</span>
+                    </div>
+                </div>
+
+                <!-- Card Gráfico 2 -->
+                <div
+                    class="bg-terra-cream p-6 rounded-organic-1 shadow-lg border-2 border-terra-cream hover:border-terra-red transition-all">
+                    <h3 class="font-serif text-xl font-bold text-terra-dark mb-2 text-center">Diversidade de Sementes
+                    </h3>
+                    <p class="text-sm text-center text-gray-500 mb-4">Tipos de sementes crioulas distribuídas.</p>
+                    <div class="chart-container">
+                        <canvas id="chartSeeds"></canvas>
+                    </div>
+                    <div class="mt-4 flex justify-center gap-2 flex-wrap">
+                        <button onclick="updateSeedData('native')"
+                            class="px-3 py-1 bg-terra-green text-white text-xs rounded-full hover:bg-terra-dark transition">Nativas</button>
+                        <button onclick="updateSeedData('food')"
+                            class="px-3 py-1 bg-terra-yellow text-terra-dark text-xs rounded-full hover:bg-terra-red transition">Alimentares</button>
+                    </div>
+                </div>
+
+                <!-- Card Gráfico 3 -->
+                <div
+                    class="bg-terra-cream p-6 rounded-organic-2 shadow-lg border-2 border-terra-cream hover:border-terra-yellow transition-all md:col-span-2 lg:col-span-1">
+                    <h3 class="font-serif text-xl font-bold text-terra-dark mb-2 text-center">Hectares Recuperados</h3>
+                    <p class="text-sm text-center text-gray-500 mb-4">Área de solo regenerado por agrofloresta.</p>
+                    <div class="chart-container">
+                        <canvas id="chartLand"></canvas>
+                    </div>
+                    <div class="mt-4 text-center p-2 bg-white/50 rounded-lg">
+                        <p class="text-sm italic">"Cada hectare recuperado é um pulmão que volta a respirar."</p>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Key Metric Big Numbers -->
+            <div class="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                <div class="p-4">
+                    <div class="font-display text-6xl text-terra-green">58</div>
+                    <div class="text-sm font-bold uppercase tracking-widest mt-2">Comunidades</div>
+                </div>
+                <div class="p-4">
+                    <div class="font-display text-6xl text-terra-yellow">320</div>
+                    <div class="text-sm font-bold uppercase tracking-widest mt-2">Cisternas</div>
+                </div>
+                <div class="p-4">
+                    <div class="font-display text-6xl text-terra-red">12k</div>
+                    <div class="text-sm font-bold uppercase tracking-widest mt-2">Mudas Plantadas</div>
+                </div>
+                <div class="p-4">
+                    <div class="font-display text-6xl text-terra-dark">∞</div>
+                    <div class="text-sm font-bold uppercase tracking-widest mt-2">Afeto Gerado</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Seção 3: Nossos Caminhos (Scroll Horizontal) -->
+    <!-- Ideia: Ao invés de descer, o usuário "folheia" os projetos lateralmente -->
+    <section id="section-caminhos" class="py-20 overflow-hidden fade-in-section">
+        <div class="max-w-7xl mx-auto px-6 mb-8">
+            <h2 class="font-display text-5xl text-terra-dark">Nossos Caminhos</h2>
+            <p class="text-lg text-gray-600 mt-2 max-w-2xl">
+                Deslize para o lado para percorrer as trilhas que abrimos este ano. De feiras agroecológicas a escolas
+                de campo.
+            </p>
+        </div>
+
+        <!-- Horizontal Scroll Container -->
+        <div class="horizontal-scroll flex space-x-6 overflow-x-auto pb-12 px-6 w-full snap-x snap-mandatory">
+
+            <!-- Card Projeto 1 -->
+            <div
+                class="snap-center shrink-0 w-80 md:w-96 bg-white rounded-organic-1 overflow-hidden shadow-xl border-b-8 border-terra-green transition-transform hover:scale-105 duration-300">
+                <div class="h-48 bg-gray-200 relative">
+                    <!-- Canvas Drawing placeholder instead of image -->
+                    <div class="absolute inset-0 bg-terra-green/20 flex items-center justify-center">
+                        <span class="text-4xl">🌱</span>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <h3 class="font-display text-3xl text-terra-dark mb-2">Escolas de Campo</h3>
+                    <p class="text-sm text-gray-600 leading-relaxed mb-4">
+                        Educação contextualizada para 300 jovens rurais. Aprendendo matemática calculando a área de
+                        plantio e biologia cuidando do solo.
+                    </p>
+                    <button
+                        class="text-terra-red font-bold uppercase text-xs tracking-wider border-b border-terra-red pb-1">Ler
+                        Relatório Completo</button>
+                </div>
+            </div>
+
+            <!-- Card Projeto 2 -->
+            <div
+                class="snap-center shrink-0 w-80 md:w-96 bg-white rounded-organic-2 overflow-hidden shadow-xl border-b-8 border-terra-yellow transition-transform hover:scale-105 duration-300">
+                <div class="h-48 bg-gray-200 relative">
+                    <div class="absolute inset-0 bg-terra-yellow/20 flex items-center justify-center">
+                        <span class="text-4xl">☀️</span>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <h3 class="font-display text-3xl text-terra-dark mb-2">Energia Solar Comunitária</h3>
+                    <p class="text-sm text-gray-600 leading-relaxed mb-4">
+                        Instalação de placas solares em 5 centros comunitários. O sol que queima o sertão agora alimenta
+                        a geladeira que guarda a polpa de fruta.
+                    </p>
+                    <button
+                        class="text-terra-red font-bold uppercase text-xs tracking-wider border-b border-terra-red pb-1">Ver
+                        Impacto</button>
+                </div>
+            </div>
+
+            <!-- Card Projeto 3 -->
+            <div
+                class="snap-center shrink-0 w-80 md:w-96 bg-white rounded-organic-3 overflow-hidden shadow-xl border-b-8 border-terra-red transition-transform hover:scale-105 duration-300">
+                <div class="h-48 bg-gray-200 relative">
+                    <div class="absolute inset-0 bg-terra-red/20 flex items-center justify-center">
+                        <span class="text-4xl">👩‍🌾</span>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <h3 class="font-display text-3xl text-terra-dark mb-2">Mulheres na Agroecologia</h3>
+                    <p class="text-sm text-gray-600 leading-relaxed mb-4">
+                        Fundo rotativo solidário gerido exclusivamente por mulheres. Financiamento de 45 pequenos
+                        negócios liderados por mães solo.
+                    </p>
+                    <button
+                        class="text-terra-red font-bold uppercase text-xs tracking-wider border-b border-terra-red pb-1">Conheça
+                        as Mulheres</button>
+                </div>
+            </div>
+
+            <!-- Card Projeto 4 -->
+            <div
+                class="snap-center shrink-0 w-80 md:w-96 bg-white rounded-organic-1 overflow-hidden shadow-xl border-b-8 border-terra-dark transition-transform hover:scale-105 duration-300">
+                <div class="h-48 bg-gray-200 relative">
+                    <div class="absolute inset-0 bg-terra-dark/20 flex items-center justify-center">
+                        <span class="text-4xl">💧</span>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <h3 class="font-display text-3xl text-terra-dark mb-2">Guardiões da Água</h3>
+                    <p class="text-sm text-gray-600 leading-relaxed mb-4">
+                        Proteção de 12 nascentes e recuperação da mata ciliar. A água é sangue da terra, e estamos
+                        estancando a ferida do desmatamento.
+                    </p>
+                    <button
+                        class="text-terra-red font-bold uppercase text-xs tracking-wider border-b border-terra-red pb-1">Mapa
+                        Hidrográfico</button>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Seção 4: Vozes da Comunidade (Grid Criativo) -->
+    <section id="section-comunidade" class="py-20 relative fade-in-section">
+        <div class="max-w-6xl mx-auto px-6">
+            <h2 class="font-display text-5xl text-terra-dark text-center mb-16">O Que Dizem Nossas Sementes</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+                <!-- Deporimento 1 -->
+                <div class="relative group">
+                    <div
+                        class="absolute inset-0 bg-terra-yellow transform rotate-3 rounded-organic-2 opacity-20 group-hover:rotate-6 transition-transform">
+                    </div>
+                    <div class="bg-white p-8 rounded-organic-3 relative shadow-md">
+                        <p class="font-serif italic text-lg text-gray-700 mb-4">
+                            "Antes a gente achava que progresso era cimento. Com a Rede, aprendemos que progresso é ter
+                            o que comer no quintal e saúde pra ver os netos crescerem."
+                        </p>
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-12 h-12 bg-terra-red rounded-full flex items-center justify-center text-white font-bold">
+                                D</div>
+                            <div>
+                                <strong class="block text-terra-dark font-display text-xl">Dona Maria do
+                                    Socorro</strong>
+                                <span class="text-xs text-gray-500 uppercase tracking-wide">Agricultora, Comunidade Vale
+                                    Verde</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Deporimento 2 -->
+                <div class="relative group md:mt-12">
+                    <div
+                        class="absolute inset-0 bg-terra-green transform -rotate-2 rounded-organic-1 opacity-20 group-hover:-rotate-4 transition-transform">
+                    </div>
+                    <div class="bg-white p-8 rounded-organic-2 relative shadow-md">
+                        <p class="font-serif italic text-lg text-gray-700 mb-4">
+                            "A luta não é triste. A luta é a coisa mais feliz que tem, porque é na luta que a gente se
+                            encontra, se abraça e celebra cada conquista."
+                        </p>
+                        <div class="flex items-center gap-4">
+                            <div
+                                class="w-12 h-12 bg-terra-dark rounded-full flex items-center justify-center text-white font-bold">
+                                J</div>
+                            <div>
+                                <strong class="block text-terra-dark font-display text-xl">José da Silva</strong>
+                                <span class="text-xs text-gray-500 uppercase tracking-wide">Líder Comunitário,
+                                    Assentamento Sol Nascente</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Call to Action / Footer -->
+    <footer class="bg-terra-dark text-terra-cream py-20 relative overflow-hidden mt-20 rounded-t-[50px]">
+        <div class="max-w-4xl mx-auto px-6 text-center relative z-10">
+            <h2 class="font-display text-6xl mb-6 text-terra-yellow">Faça Parte Deste Movimento</h2>
+            <p class="text-xl font-serif mb-8 opacity-80">
+                A terra é grande, mas a luta precisa de muitas mãos. Junte-se a nós, doe, ou venha visitar nossos
+                projetos.
+            </p>
+            <div class="flex flex-col md:flex-row gap-4 justify-center">
+                <button
+                    class="bg-terra-red text-white px-8 py-4 rounded-organic-1 font-bold text-lg hover:bg-white hover:text-terra-red transition-all shadow-lg">
+                    Quero Apoiar
+                </button>
+                <button
+                    class="bg-transparent border-2 border-terra-cream text-terra-cream px-8 py-4 rounded-organic-2 font-bold text-lg hover:bg-terra-cream hover:text-terra-dark transition-all">
+                    Receber Notícias
+                </button>
+            </div>
+
+            <div
+                class="mt-16 pt-8 border-t border-gray-600 flex flex-col md:flex-row justify-between items-center text-sm opacity-60">
+                <p>&copy; 2024 Rede Terra & Afeto. Design Original & Afetivo.</p>
+                <div class="flex gap-4 mt-4 md:mt-0">
+                    <a href="#" class="hover:text-terra-yellow">Instagram</a>
+                    <a href="#" class="hover:text-terra-yellow">Facebook</a>
+                    <a href="#" class="hover:text-terra-yellow">Email</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Decorative Footer Elements -->
+        <div class="absolute bottom-0 left-0 w-64 h-64 bg-terra-green opacity-10 rounded-full blur-3xl"></div>
+        <div class="absolute top-0 right-0 w-64 h-64 bg-terra-red opacity-10 rounded-full blur-3xl"></div>
+    </footer>
+
+    <!-- Scripts JavaScript Lógica -->
+    <script>
+        // --- 1. Dados e Estado ---
+        const state = {
+            families: [850, 920, 1050, 1100, 1240], // Crescimento nos últimos 5 anos
+            years: ['2020', '2021', '2022', '2023', '2024'],
+            landRecovery: [120, 150, 210, 280, 350], // Hectares
+            seeds: {
+                native: [45, 30, 25], // Milho Crioulo, Feijão, Abóbora
+                food: [50, 30, 20]    // Frutas, Hortaliças, Raízes
+            }
+        };
+
+        // --- 2. Gráficos (Chart.js) ---
+
+        // Gráfico de Linha (Famílias)
+        const ctxFamilies = document.getElementById('chartFamilies').getContext('2d');
+        const chartFamilies = new Chart(ctxFamilies, {
+            type: 'line',
+            data: {
+                labels: state.years,
+                datasets: [{
+                    label: 'Famílias na Rede',
+                    data: state.families,
+                    borderColor: '#E07A5F',
+                    backgroundColor: 'rgba(224, 122, 95, 0.2)',
+                    borderWidth: 3,
+                    tension: 0.4, // Curvas suaves (orgânico)
+                    pointBackgroundColor: '#F4F1DE',
+                    pointBorderColor: '#3D405B',
+                    pointRadius: 6,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#3D405B',
+                        titleFont: { family: 'Lora' },
+                        bodyFont: { family: 'Nunito Sans' }
+                    }
+                },
+                scales: {
+                    y: { beginAtZero: false, grid: { color: 'rgba(0,0,0,0.05)' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // Gráfico de Rosca (Sementes)
+        const ctxSeeds = document.getElementById('chartSeeds').getContext('2d');
+        let currentSeedData = state.seeds.native;
+        let seedLabels = ['Milho Crioulo', 'Feijão', 'Outros Nativos'];
+
+        const chartSeeds = new Chart(ctxSeeds, {
+            type: 'doughnut',
+            data: {
+                labels: seedLabels,
+                datasets: [{
+                    data: currentSeedData,
+                    backgroundColor: ['#81B29A', '#F2CC8F', '#E07A5F'],
+                    borderWidth: 0,
+                    hoverOffset: 10
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { family: 'Nunito Sans' } } }
+                },
+                cutout: '60%'
+            }
+        });
+
+        function updateSeedData(type) {
+            if (type === 'native') {
+                chartSeeds.data.datasets[0].data = state.seeds.native;
+                chartSeeds.data.labels = ['Milho Crioulo', 'Feijão', 'Outros Nativos'];
+            } else {
+                chartSeeds.data.datasets[0].data = state.seeds.food;
+                chartSeeds.data.labels = ['Frutas', 'Hortaliças', 'Raízes'];
+            }
+            chartSeeds.update();
+        }
+
+        // Gráfico de Barras (Terra)
+        const ctxLand = document.getElementById('chartLand').getContext('2d');
+        const chartLand = new Chart(ctxLand, {
+            type: 'bar',
+            data: {
+                labels: state.years,
+                datasets: [{
+                    label: 'Hectares Recuperados',
+                    data: state.landRecovery,
+                    backgroundColor: '#81B29A',
+                    borderRadius: 8, // Barras arredondadas
+                    barThickness: 20
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: { beginAtZero: true, grid: { borderDash: [5, 5] } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // --- 3. Funcionalidade "Raízes" (Canvas Background) ---
+        // Simula os canais de formigueiros/raízes crescendo conforme o scroll
+        const canvas = document.getElementById('rootsCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let rootPath = [];
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            generateRootPath();
+            drawRoots();
+        }
+
+        function generateRootPath() {
+            // Gera um caminho sinuoso do topo ao fundo
+            rootPath = [];
+            let x = width * 0.1; // Começa na esquerda (10%)
+            let y = 0;
+
+            rootPath.push({ x, y });
+
+            while (y < height * 2) { // Gera mais altura para permitir scroll logic
+                y += 20 + Math.random() * 30;
+                // Movimento aleatório orgânico para X
+                x += (Math.random() - 0.45) * 50;
+
+                // Mantém dentro da tela com margem
+                if (x < 50) x = 50;
+                if (x > width * 0.3) x = width * 0.3; // Restringe à lateral esquerda para não atrapalhar texto
+
+                rootPath.push({ x, y });
+            }
+        }
+
+        function drawRoots() {
+            // Desenha baseado na porcentagem de scroll
+            const scrollPercent = window.scrollY / (document.documentElement.scrollHeight - window.innerHeight);
+            const drawLength = rootPath.length * (scrollPercent + 0.2); // +0.2 para mostrar um pouco no começo
+
+            ctx.clearRect(0, 0, width, height);
+
+            // Estilo da Raiz
+            ctx.beginPath();
+            ctx.strokeStyle = '#E07A5F'; // Cor terracota
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (rootPath.length > 0) {
+                ctx.moveTo(rootPath[0].x, rootPath[0].y - window.scrollY * 0.2); // Parallax leve
+
+                for (let i = 1; i < drawLength && i < rootPath.length; i++) {
+                    // Efeito Parallax: move a raiz um pouco mais devagar que o scroll
+                    const p = rootPath[i];
+                    ctx.lineTo(p.x, p.y - window.scrollY * 0.5);
+                }
+            }
+            ctx.stroke();
+
+            // Desenhar "nós" ou pequenas ramificações (simples círculos)
+            for (let i = 1; i < drawLength && i < rootPath.length; i++) {
+                if (i % 10 === 0) {
+                    ctx.fillStyle = '#81B29A';
+                    ctx.beginPath();
+                    const p = rootPath[i];
+                    ctx.arc(p.x, p.y - window.scrollY * 0.5, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('scroll', drawRoots);
+
+        // Inicializa
+        resizeCanvas();
+
+
+        // --- 4. Interações Gerais & Scroll Suave ---
+        function scrollToSection(id) {
+            const element = document.getElementById(id);
+            if (element) {
+                window.scrollTo({
+                    top: element.offsetTop - 80, // Offset do header
+                    behavior: 'smooth'
+                });
+            }
+        }
+
+        // Intersection Observer para Fade-in das seções
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: "0px 0px -50px 0px"
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.fade-in-section').forEach(section => {
+            observer.observe(section);
+        });
+
+    </script>
+</body>
+
+</html>
